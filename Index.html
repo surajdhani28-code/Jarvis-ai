@@ -1142,6 +1142,41 @@ async function sendMessage() {
 // ── Claude API Call ──
 async function callClaude(userText) {
   if (!apiKey) {
+    return getDemoResponse(userText);
+  }
+
+  const systemFull = CONFIG.systemPrompt +
+    `\n\nUser ka naam: ${userName}` +
+    `\nAbhi ka time: ${getDateTime()}`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type'      : 'application/json',
+      'x-api-key'         : apiKey,
+      'anthropic-version' : '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+    },
+    body: JSON.stringify({
+      model     : CONFIG.model,
+      max_tokens: CONFIG.maxTokens,
+      system    : systemFull,
+      messages  : memory.map(m => ({
+        role   : m.role === 'jarvis' ? 'assistant' : m.role,
+        content: m.content
+      })).slice(-20),
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw { status: res.status, message: err?.error?.message || res.statusText };
+  }
+
+  const data = await res.json();
+  return data.content?.[0]?.text || 'Kuch samajh nahi aaya. Dobara puchho.';
+}
+
     // Demo mode — no API key
     return getDemoResponse(userText);
   }
